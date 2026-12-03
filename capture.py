@@ -2,7 +2,7 @@
 weighted by its output. Forecast for tomorrow before the auction, from our offshore forecast and the price
 forecast (jacobazu/dk1-price-forecasting), and scored against the real one.
 
-Rules, written before the backtest was run (12 Nov 2026):
+Rules (12 Nov 2026):
 - Days: 2026 backtest days where both the offshore backtest (results/final_forecasts.csv) and the price backtest
   (the price repo's results/backtest_forecasts.csv) exist. Danish days, 24 hours, no missing hour.
 - Ours: sum(offshore forecast x price forecast) / sum(offshore forecast), the price forecast being the ensemble.

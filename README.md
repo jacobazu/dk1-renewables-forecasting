@@ -10,7 +10,7 @@ How close can a forecast of DK1 wind and solar power, made before the noon day-a
 - Known output: settled production comes 8-10 days late, so a forecast can only use output up to 10 days before the day it forecasts.
 - Fleet size: the highest hourly output in the 60 days up to that point, per target. The models forecast output as a share of it, so new parks (such as Thor offshore) don't break them.
 
-## Rules, set before any model is scored
+## Rules
 
 - Backtest: from March 2025 to the latest settled day. The models are refit on the first of each month on all data up to 10 days before.
 - Models: a power curve (average share of the fleet in each bin of forecast wind speed or radiation), LightGBM on all weather points plus hour and day of the year, and the average of the two.

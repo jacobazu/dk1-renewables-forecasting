@@ -1,5 +1,5 @@
 # backtest from march 2025: a power curve, lightgbm and their average, refit on the first of each month
-# rules in the readme, set before this was run
+# rules in the readme
 
 from pathlib import Path
 
