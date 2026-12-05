@@ -12,7 +12,7 @@ import plotly.graph_objects as go
 
 ACCENT, GREEN, TEAL, RED = "#c0800c", "#15803d", "#1c7fb0", "#b91c1c"
 INK, GREY, LINE, GRID, BEIGE = "#1c1917", "#78716c", "#e7e5e4", "#f0ece8", "#d6d3d1"
-FONT = "Instrument Sans, Segoe UI, Helvetica Neue, Arial, sans-serif"
+FONT = "system-ui, -apple-system, Segoe UI, Roboto, Helvetica Neue, Arial, sans-serif"
 PLOTLY_JS = "https://cdn.jsdelivr.net/npm/plotly.js-dist-min@4.1.1/plotly.min.js"
 TARGETS = {"offshore": "Offshore wind"}
 DELAY = 10
@@ -261,7 +261,7 @@ for t, name in TARGETS.items():
                                      fillcolor=f"rgba(192,128,12,{a})", name=nm, hoverinfo="skip"))
         fig.add_trace(go.Scatter(x=local(day.index), y=day["forecast"], name="Ours", line=dict(color=ACCENT, width=2.5,
                                  shape="hv"), customdata=b[["q05", "q95"]].to_numpy(),
-                                 hovertemplate="Ours %{y:,.0f} MW · 9 in 10: %{customdata[0]:,.0f} to %{customdata[1]:,.0f}<extra></extra>"))
+                                 hovertemplate="Ours %{y:,.0f} MW, 9 in 10: %{customdata[0]:,.0f} to %{customdata[1]:,.0f}<extra></extra>"))
         fig.update_yaxes(ticksuffix=" MW", rangemode="tozero")
         made = pd.Timestamp(day["issued"].iloc[0]).tz_localize("UTC").tz_convert("Europe/Copenhagen")
         blocks.append("<div class='kpis'>" +
@@ -452,7 +452,7 @@ live_tabs["Offshore wind"] += card("Why only offshore", "<p>Onshore wind and sol
 
 # page
 
-def render(title, tabs, link, banner=""):
+def render(title, tabs, link, foot=""):
     built = datetime.now(timezone.utc)
     nav = "".join(f"<button data-tab='t{i}'{' class=active' if i == 0 else ''}>{k}</button>" for i, k in enumerate(tabs))
     panes = "".join(f"<section id='t{i}'{' class=active' if i == 0 else ''}>{v}</section>"
@@ -464,44 +464,44 @@ def render(title, tabs, link, banner=""):
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{title}</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 <script src="{PLOTLY_JS}"></script>
 <style>
   html {{ background: #ffffff; }}
-  body {{ margin: 0; min-height: 100vh; color: {INK}; font: 15px/1.5 {FONT}; background: #ffffff; }}
-  header {{ padding: 8px 20px; border-bottom: 1px solid #ebe7e3; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 20px; }}
-  header h1 {{ font-size: 17px; font-weight: 600; margin: 10px 8px 10px 0; }}
-  nav {{ display: flex; flex-wrap: wrap; gap: 2px; }}
-  nav button {{ font: 500 14.5px {FONT}; color: {GREY}; background: none; border: 0; padding: 7px 15px; border-radius: 99px; cursor: pointer; }}
+  body {{ margin: 0; min-height: 100vh; color: {INK}; font: 15px/1.55 {FONT}; background: #ffffff; }}
+  header {{ padding: 16px 24px 0; border-bottom: 1px solid #e7e5e4; display: flex; flex-wrap: wrap; align-items: flex-end;
+           gap: 6px 32px; }}
+  header h1 {{ font-size: 18px; font-weight: 600; margin: 0 0 11px; }}
+  nav {{ display: flex; flex-wrap: wrap; gap: 0 22px; }}
+  nav button {{ font: 15px {FONT}; color: {GREY}; background: none; border: 0; border-bottom: 2px solid transparent;
+               padding: 0 0 10px; margin-bottom: -1px; cursor: pointer; }}
   nav button:hover {{ color: {INK}; }}
-  nav button.active {{ color: #ffffff; background: {INK}; }}
-  header .links {{ margin-left: auto; font-size: 14px; display: flex; align-items: center; gap: 16px; }}
+  nav button.active {{ color: {INK}; border-bottom-color: {INK}; }}
+  header .links {{ margin-left: auto; font-size: 14px; display: flex; align-items: center; gap: 18px; padding-bottom: 11px; }}
   header .links a {{ color: {GREY}; text-decoration: none; }}
-  header .links svg {{ display: block; fill: {INK}; }}
-  .banner {{ background: #fdf6e8; border: 1px solid #f0dcb4; color: #44403c; font-size: 14px;
-            padding: 8px 16px; border-radius: 10px; max-width: 1248px; margin: 12px auto 0; }}
-  main {{ max-width: 1280px; margin: 0 auto; padding: 18px 16px 40px; }}
+  header .links a:hover {{ color: {INK}; }}
+  header .links svg {{ display: block; fill: {GREY}; }}
+  main {{ max-width: 1240px; margin: 0 auto; padding: 22px 24px 32px; }}
   section {{ display: none; }}
   section.active {{ display: block; }}
-  .card {{ background: #ffffff; border: 1px solid #ebe7e3; border-radius: 14px;
-          padding: 16px 20px; margin-bottom: 18px; min-width: 0; }}
-  .card-title {{ font-weight: 500; margin-bottom: 8px; }}
-  .kpis {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 18px; }}
-  .kpi-label {{ color: {GREY}; font-size: 13px; }}
-  .kpi-value {{ font-size: 30px; font-weight: 500; letter-spacing: -0.02em; margin: 2px 0; font-variant-numeric: tabular-nums; }}
-  .kpi-sub {{ color: {GREY}; font-size: 13px; }}
-  .grid2 {{ display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px; }}
+  .card {{ margin: 0 0 36px; min-width: 0; }}
+  .card-title {{ font-size: 16px; font-weight: 600; margin: 0 0 8px; }}
+  .kpis {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px 36px; margin: 0 0 36px; }}
+  .kpis .card {{ margin: 0; }}
+  .kpi-label {{ color: {GREY}; font-size: 14px; }}
+  .kpi-value {{ font-size: 28px; line-height: 1.25; font-variant-numeric: tabular-nums; }}
+  .kpi-sub {{ color: {GREY}; font-size: 13.5px; }}
+  .grid2 {{ display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 44px; }}
   .grid2 > * {{ min-width: 0; }}
   @media (max-width: 900px) {{ .grid2 {{ grid-template-columns: 1fr; }} header .links {{ margin-left: 0; }} }}
   table {{ border-collapse: collapse; width: 100%; font-size: 14px; }}
-  th, td {{ text-align: left; padding: 7px 8px 7px 0; border-bottom: 1px solid #ebe7e3; }}
+  th, td {{ text-align: left; padding: 7px 8px 7px 0; border-bottom: 1px solid #e7e5e4; }}
   th {{ color: {GREY}; font-weight: 500; font-size: 13px; }}
   .n {{ text-align: right; font-variant-numeric: tabular-nums; }}
   p {{ color: #44403c; }}
-  .note {{ color: {GREY}; font-size: 13px; max-width: 900px; margin-bottom: 0; }}
-  a {{ color: #9a5b06; }}
-  footer {{ color: {GREY}; font-size: 12px; text-align: center; padding-bottom: 24px; }}
+  .note {{ color: {GREY}; font-size: 13.5px; max-width: 80ch; margin-bottom: 0; }}
+  a {{ color: #9a5b06; text-underline-offset: 2px; }}
+  footer {{ max-width: 1240px; margin: 0 auto; padding: 0 24px 28px; color: {GREY}; font-size: 13px; }}
+  footer p {{ color: {GREY}; margin: 0 0 4px; max-width: 80ch; }}
 {METHOD_CSS}  .stale {{ position: fixed; left: 0; right: 0; bottom: 0; z-index: 1000; background: #fef2f2; color: #991b1b;
            border-top: 1px solid #fecaca; font-size: 14px; padding: 10px 20px; text-align: center; }}
 </style>
@@ -509,9 +509,8 @@ def render(title, tabs, link, banner=""):
 <body>
 <header><h1>{title}</h1><nav>{nav}</nav>
 <span class="links"><a href="https://jacobazu.github.io/">jacobazu.github.io</a>{link}<a href="https://github.com/jacobazu/dk1-renewables-forecasting" aria-label="GitHub">{GITHUB_ICON}</a></span></header>
-{banner}
 <main>{panes}</main>
-<footer>Updated {updated} (Danish time). Data: Energi Data Service (Energinet), Open-Meteo.com (CC BY 4.0)</footer>
+<footer>{foot}<p>Updated {updated} (Danish time). Data: Energi Data Service (Energinet), Open-Meteo.com (CC BY 4.0)</p></footer>
 <div id="stale" class="stale" data-built="{built.isoformat()}" hidden></div>
 <script>
 (() => {{
@@ -576,9 +575,8 @@ live_tabs["Method"] = (
 METHOD_CSS = """
   .flow { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
   @media (max-width: 900px) { .flow { grid-template-columns: 1fr; } }
-  .step { display: flex; gap: 10px; align-items: flex-start; background: #faf8f6; border: 1px solid #ebe7e3; border-radius: 12px; padding: 10px; }
-  .step .num { flex: 0 0 26px; height: 26px; border-radius: 50%; background: #c0800c; color: #ffffff; font-weight: 600;
-               display: grid; place-items: center; font-size: 13px; }
+  .step { display: flex; gap: 8px; align-items: baseline; }
+  .step .num { color: #78716c; font-size: 14px; }
   .step .st { font-weight: 600; font-size: 14px; }
   .step .sb { color: #78716c; font-size: 13px; line-height: 1.35; }
   .facts th { width: 110px; vertical-align: top; }
@@ -590,8 +588,8 @@ Path("docs/index.html").write_text(render("DK1 offshore wind forecast", live_tab
                                           "<a href='backtest.html'>Backtest</a>"), encoding="utf-8")
 span = f"{local(bt.index).min():%d %b %Y} to {local(bt.index - pd.Timedelta(hours=1)).max():%d %b %Y}"
 Path("docs/backtest.html").write_text(render(
-    "DK1 offshore wind forecast: backtest", bt_tabs, "<a href='index.html'>&larr; Live</a>",
-    f"<div class='banner'>Tested on {span}. The model was picked on earlier data, then run once. Each forecast used "
-    f"only weather out before the auction.</div>"), encoding="utf-8")
+    "DK1 offshore wind forecast: backtest", bt_tabs, "<a href='index.html'>Live page</a>",
+    f"<p>Tested on {span}. The model was picked on earlier data, then run once. Each forecast used only weather out "
+    f"before the auction.</p>"), encoding="utf-8")
 print(f"docs/index.html: latest forecast {latest:%d %b %Y}" if latest is not None else "docs/index.html: no forecasts yet")
 print(f"docs/backtest.html: {span}")
