@@ -30,7 +30,16 @@ energinet = con.execute("SELECT * FROM energinet").df().set_index("time")
 base = con.execute("SELECT * FROM weather").df()
 runs = con.execute("SELECT * FROM weather_runs").df()
 models = con.execute("SELECT * FROM weather_models").df()
+tables = con.execute("SELECT table_name FROM information_schema.tables").df()["table_name"].tolist()
+rt = con.execute("SELECT time, offshore FROM production_rt").df().set_index("time") \
+    if "production_rt" in tables else pd.DataFrame(columns=["offshore"])
 con.close()
+# settled offshore is within 25 mw of the real-time feed. an hour far from it is a bad feed (28 nov 2026), drop it
+off = prod["offshore"].reindex(rt.index)
+bad = off.index[(off - rt["offshore"]).abs() > np.maximum(0.25 * rt["offshore"], 100)]
+if len(bad):
+    print(f"offshore: {len(bad)} settled hours far from the real-time feed left out, {bad.min()} to {bad.max()}")
+    prod.loc[bad, "offshore"] = np.nan
 if runs.empty or models.empty:
     sys.exit("run get_weather_runs.py and get_weather_models.py first")
 
@@ -110,7 +119,14 @@ def columns(cfg):
 
 def fleet(y, days=60):
     daily = y.groupby(local_date(y.index)).max()
-    return daily.rolling(f"{days}D").max().shift(DELAY, freq="D")
+    # a day far above the fleet before it is a bad feed (28 nov 2026), not a new park. real jumps were up to 1.4x
+    kept = daily.copy()
+    for day, v in daily.items():
+        before = kept[(kept.index < day) & (kept.index >= day - pd.Timedelta(days=days))].max()
+        if v > 1.6 * before:
+            print(f"fleet: {day:%d %b %Y} left out, {v:,.0f} mw against {before:,.0f} before")
+            kept[day] = np.nan
+    return kept.rolling(f"{days}D").max().shift(DELAY, freq="D")
 
 
 def backtest(t, cfg, months):
