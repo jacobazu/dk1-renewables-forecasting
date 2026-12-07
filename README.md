@@ -65,7 +65,7 @@ So ours is about 5% ahead of a fixed Energinet day-ahead forecast, at the edge o
 
 ## Live
 
-Dashboard: [jacobazu.github.io/dk1-renewables-forecasting](https://jacobazu.github.io/dk1-renewables-forecasting/)
+Dashboard: [jacobq.dk/dk1-renewables-forecasting](https://jacobq.dk/dk1-renewables-forecasting/)
 
 - Offshore wind is the product on the page. It is the one target that beat Energinet on 2026. Onshore and solar were tried with the same rules and didn't, and the round-2 solar model isn't judged on live days after all.
 - From 14 Nov 2026 onshore and solar run live too, with the models of the 2026 result (`results/improve_choice.json`), as inputs for other forecasts (the cable flows, and splitting the price forecast's misses). Energinet's forecast comes out after the auction, so before noon ours are the only ones there. They aren't shown or judged here.
