@@ -16,6 +16,7 @@ Rules (12 Nov 2026):
     python capture.py live   tomorrow's capture price, saved before the auction to forecasts/capture_live.csv
 """
 import io
+import os
 import sys
 import urllib.request
 from datetime import datetime
@@ -25,7 +26,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-PRICE_REPO = "https://raw.githubusercontent.com/jacobazu/dk1-price-forecasting/master/"
+PRICE_REPO = os.environ.get("PRICE_REPO", "https://raw.githubusercontent.com/jacobazu/dk1-price-forecasting/master/")
 
 
 def price_file(name, local=Path("../dk1-price-forecasting")):
