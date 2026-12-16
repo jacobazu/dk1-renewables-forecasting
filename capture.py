@@ -26,7 +26,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-PRICE_REPO = (os.environ.get("PRICE_REPO") or "https://codeberg.org/jacobazu/dk1-price-forecasting/raw/branch/master").rstrip("/") + "/"
+PRICE_REPO = (os.environ.get("PRICE_REPO") or "https://raw.githubusercontent.com/jacobazu/dk1-price-forecasting/master").rstrip("/") + "/"
 
 
 def price_file(name, local=Path("../dk1-price-forecasting")):
