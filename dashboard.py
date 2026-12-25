@@ -54,6 +54,10 @@ def card(title, body, note=""):
     return f"<div class='card'><div class='card-title'>{title}</div>{body}{note and f'<p class=note>{note}</p>'}</div>"
 
 
+SCALED = ("Energinet's published forecast leaves out part of the offshore fleet, Thor among others. Scaled is that forecast "
+          "times what was produced over what it said, both summed over the 60 days up to 10 days before.")
+
+
 def scaled(energinet, actual):
     """energinet's forecast scaled to the whole fleet: output over its forecast in the 60 days up to 10 days before"""
     both = pd.concat([actual.rename("a"), energinet.rename("e")], axis=1).dropna()
@@ -74,7 +78,7 @@ def trend_chart(f, window):
     daily = err.groupby(d["day"]).mean().rolling(window, min_periods=max(1, window // 2)).mean()
     fig = go.Figure()
     for k, name, color, dash in [("energinet", "Energinet, as published", GREY, "dot"),
-                                 ("energinet_scaled", "Energinet, scaled to the fleet", GREY, "solid"),
+                                 ("energinet_scaled", "Energinet, scaled", GREY, "solid"),
                                  ("forecast", "Ours", ACCENT, "solid")]:
         fig.add_trace(go.Scatter(x=daily.index, y=daily[k], name=name, mode="lines",
                                  line=dict(color=color, width=2.5 if k == "forecast" else 1.6, dash=dash),
@@ -86,11 +90,11 @@ def trend_chart(f, window):
 def scatter_chart(f, cap):
     """forecast against what was produced, hour by hour: on the diagonal is a perfect forecast"""
     s = f.sample(min(len(f), 2500), random_state=1).sort_index()
-    top = max(f["actual"].max(), f["forecast"].max(), f["energinet"].max()) * 1.03
+    top = max(f["actual"].max(), f["forecast"].max(), f["energinet_scaled"].max()) * 1.03
     fig = go.Figure()
     fig.add_trace(go.Scatter(x=[0, top], y=[0, top], mode="lines", line=dict(color=BEIGE, dash="dash"),
                              hoverinfo="skip", showlegend=False))
-    for k, name, color in [("energinet", "Energinet, as published", GREY), ("forecast", "Ours", ACCENT)]:
+    for k, name, color in [("energinet_scaled", "Energinet, scaled", GREY), ("forecast", "Ours", ACCENT)]:
         fig.add_trace(go.Scatter(x=s[k], y=s["actual"], name=name, mode="markers",
                                  marker=dict(color=color, size=4, opacity=0.35),
                                  hovertemplate=f"{name} %{{x:,.0f}} MW, produced %{{y:,.0f}} MW<extra></extra>"))
@@ -109,7 +113,7 @@ def level_chart(f):
     n = bins.value_counts().reindex(g.index)
     labels = [f"{b}-{b + 10}%" for b in g.index]
     fig = go.Figure()
-    fig.add_trace(go.Bar(x=labels, y=g["energinet_scaled"], name="Energinet, scaled to the fleet",
+    fig.add_trace(go.Bar(x=labels, y=g["energinet_scaled"], name="Energinet, scaled",
                          marker=dict(color=BEIGE, cornerradius=4), customdata=n,
                          hovertemplate="%{x}: %{y:,.0f} MW (%{customdata} hours)<extra></extra>"))
     fig.add_trace(go.Bar(x=labels, y=g["forecast"], name="Ours", marker=dict(color=ACCENT, cornerradius=4),
@@ -125,7 +129,7 @@ def hour_chart(f):
     h = local(f.index).hour
     g = pd.DataFrame({k: (f[k] - f["actual"]).abs() for k in ["forecast", "energinet_scaled"]}).groupby(h).mean()
     fig = go.Figure()
-    fig.add_trace(go.Scatter(x=g.index, y=g["energinet_scaled"], name="Energinet, scaled to the fleet",
+    fig.add_trace(go.Scatter(x=g.index, y=g["energinet_scaled"], name="Energinet, scaled",
                              line=dict(color=GREY, width=1.6), hovertemplate="%{y:,.0f} MW<extra></extra>"))
     fig.add_trace(go.Scatter(x=g.index, y=g["forecast"], name="Ours", line=dict(color=ACCENT, width=2.5),
                              hovertemplate="%{y:,.0f} MW<extra></extra>"))
@@ -157,6 +161,32 @@ def error_bands(bt_f, live_f, cap):
     return pd.DataFrame(out, index=live_f.index, columns=["q05", "q25", "q75", "q95"])
 
 
+def bad_fleet(f):
+    """days forecast with a fleet size far above the one before: bad hours in energinet's data. same limit as fleet() in improve.py"""
+    caps = f.groupby(local(f.index).normalize().tz_localize(None))["cap"].first()
+    bad, usual = [], caps.iloc[0]
+    for day, cap in caps.items():
+        if cap > 1.6 * usual:
+            bad.append(day)
+        else:
+            usual = cap
+    return caps[bad]
+
+
+def bad_note(f):
+    """what went wrong on those days, and the error without them"""
+    bad = bad_fleet(f)
+    if bad.empty:
+        return ""
+    day = local(f.index).normalize().tz_localize(None)
+    usual = f["cap"][day < bad.index[0]].iloc[-1]
+    ours, _, ens = scores(f[~day.isin(bad.index)])
+    sizes = " and ".join(f"{c:,.0f}" for c in bad.unique())
+    return (f"Shaded: Energinet's data had bad hours, so the fleet size came out as {sizes} MW instead of {usual:,.0f} and our "
+            f"forecasts far too high. Such hours are now left out. Without those {len(bad)} days: ours {mw(ours)}, "
+            f"Energinet scaled {mw(ens)}.")
+
+
 def daily_chart(f):
     """mean absolute error per day; pale bars: scored on real-time output, settled numbers still to come"""
     d = f.assign(day=local(f.index).normalize().tz_localize(None))
@@ -168,10 +198,13 @@ def daily_chart(f):
         fig.add_trace(go.Bar(x=g.index, y=g[col], name=nm, marker=dict(color=c, cornerradius=3,
                              opacity=[0.45 if p else 1 for p in g["prov"]]),
                              hovertemplate=nm + " %{y:,.0f} MW<extra></extra>"))
+    for day in bad_fleet(f).index:
+        fig.add_vrect(x0=day - pd.Timedelta(hours=12), x1=day + pd.Timedelta(hours=12), fillcolor=RED, opacity=0.08, line_width=0)
     fig.update_layout(barmode="group", bargap=0.3)
     fig.update_xaxes(tickformat="%d %b")
     fig.update_yaxes(ticksuffix=" MW")
-    return style(fig, 280) + ("<p class=note>Pale: scored on real-time output, settled numbers still to come.</p>"
+    note = bad_note(f)
+    return style(fig, 280) + (note and f"<p class=note>{note}</p>") + ("<p class=note>Pale: scored on real-time output, settled numbers still to come.</p>"
                               if g["prov"].any() else "")
 
 
@@ -181,7 +214,7 @@ def last_day_chart(f):
     fig = go.Figure()
     fig.add_trace(go.Scatter(x=local(d.index), y=d["actual"], name="Produced", line=dict(color=INK, width=2.5, shape="hv"),
                              hovertemplate="Produced %{y:,.0f} MW<extra></extra>"))
-    fig.add_trace(go.Scatter(x=local(d.index), y=d["energinet"], name="Energinet", line=dict(color=GREY, width=1.6,
+    fig.add_trace(go.Scatter(x=local(d.index), y=d["energinet"], name="Energinet, as published", line=dict(color=GREY, width=1.6,
                              dash="dot", shape="hv"), hovertemplate="Energinet %{y:,.0f} MW<extra></extra>"))
     fig.add_trace(go.Scatter(x=local(d.index), y=d["forecast"], name="Ours", line=dict(color=ACCENT, width=2.5, shape="hv"),
                              hovertemplate="Ours %{y:,.0f} MW<extra></extra>"))
@@ -269,7 +302,7 @@ for t, name in TARGETS.items():
                       kpi(f"{name}, {latest:%a %d %b}", mw(day["forecast"].mean()), "average over the day", ACCENT) +
                       kpi("Highest hour", mw(day["forecast"].max()),
                           f"at {local(day.index)[day['forecast'].to_numpy().argmax()]:%H:%M}", ACCENT) +
-                      kpi("Fleet size used", mw(day["cap"].iloc[0]), "highest hour in the period before", GREY) +
+                      kpi("Fleet size used", mw(day["cap"].iloc[0]), "highest hour in the 60 days before, used by our forecast", GREY) +
                       "</div>")
         blocks.append(card(f"Forecast for {latest:%A %d %B}, made {made:%d %b %H:%M} (Danish time)", style(fig, 320),
                            "LightGBM on ECMWF, ICON-EU and GFS weather, made before the noon auction. Energinet's forecast "
@@ -297,7 +330,7 @@ for t, name in TARGETS.items():
         blocks.append("<div class='kpis'>" +
                       kpi("Our error since launch", mw(ours), sub, ACCENT) +
                       kpi("Energinet, as published", mw(en), gap(ours, en), GREY) +
-                      kpi("Energinet, scaled to the fleet", mw(ens), gap(ours, ens), GREY) + "</div>")
+                      kpi("Energinet, scaled", mw(ens), gap(ours, ens), GREY) + f"</div><p class=note style='margin:-24px 0 36px'>{SCALED}</p>")
         blocks.append("<div class='grid2'>" + card("Error each day", daily_chart(done)) +
                       card(f"Last day, {days.max():%a %d %b}", last_day_chart(done)) + "</div>")
         if n >= 14:
@@ -325,7 +358,7 @@ for t, name in TARGETS.items():
         lambda g: pd.Series({k: (g[k] - g["actual"]).abs().mean() for k in ["forecast", "energinet_scaled"]}))
     figm = go.Figure()
     figm.add_trace(go.Bar(x=pd.to_datetime(month.index).strftime("%b"), y=month["energinet_scaled"],
-                          name="Energinet, scaled to the fleet", marker=dict(color=BEIGE, cornerradius=4),
+                          name="Energinet, scaled", marker=dict(color=BEIGE, cornerradius=4),
                           hovertemplate="%{y:,.0f} MW<extra></extra>"))
     figm.add_trace(go.Bar(x=pd.to_datetime(month.index).strftime("%b"), y=month["forecast"], name="Ours",
                           marker=dict(color=ACCENT, cornerradius=4), hovertemplate="%{y:,.0f} MW<extra></extra>"))
@@ -335,12 +368,11 @@ for t, name in TARGETS.items():
         "<div class='kpis'>" +
         kpi("Our error", mw(ours), "mean absolute error per hour", ACCENT) +
         kpi("Energinet, as published", mw(en), gap(ours, en), GREY) +
-        kpi("Energinet, scaled to the fleet", mw(ens), gap(ours, ens), GREY) +
+        kpi("Energinet, scaled", mw(ens), gap(ours, ens), GREY) +
         "</div>" +
         card("Verdict", f"<p>{verdict}.</p>") +
         card("Is the gap steady? Error by day, 14-day average", trend_chart(f, 14),
-             "Energinet's published forecast seems to miss part of the fleet; scaled up, it is what a trader could "
-             "get by correcting it with the last 60 settled days.") +
+             SCALED) +
         "<div class='grid2'>" +
         card("Forecast against what was produced (2,500 random hours)", scatter_chart(f, f["cap"]),
              "On the dashed line the forecast was exactly right.") +
@@ -366,8 +398,8 @@ TRIED = card("Also tried: onshore wind and solar",
              "behind both. Energinet knows every wind farm and solar plant and forecasts later, so only offshore, "
              "where its forecast misses part of the fleet, runs live.")
 if Path("results/value.csv").exists():
-    val = pd.read_csv("results/value.csv").set_index("forecast")
-    order = ["Ours", "Energinet, scaled to the fleet", "Energinet, as published"]
+    val = pd.read_csv("results/value.csv").set_index("forecast").rename(index={"Energinet, scaled to the fleet": "Energinet, scaled"})
+    order = ["Ours", "Energinet, scaled", "Energinet, as published"]
     cols = [ACCENT, GREY, BEIGE]
 
     def vbar(col, fmt, suffix):
@@ -548,6 +580,7 @@ facts = [("Model", "LightGBM (gradient-boosted trees), absolute-error loss, 1,20
                      "Wind at 100 m and 10 m, direction, gusts and the spread over the points"),
          ("Points", "Horns Rev, Thor and Anholt at sea, plus six points over Jutland and Funen"),
          ("Fleet size", "The highest hourly output in the 60 days before, so new parks such as Thor are picked up"),
+         ("Energinet, scaled", SCALED),
          ("Training", "All hours from March 2024 up to 10 days before the first of the month (settled output is "
                       "8-10 days late). Refit monthly"),
          ("Chosen on", "2025 only. Tested once on 2026, then frozen"),
